@@ -1,0 +1,146 @@
+{
+  "entities": {
+    "MedicalRecord": {
+      "title": "MedicalRecord",
+      "description": "Medical equipment receive/dispatch record with optional digital signatures and contact info.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user who owns this medical equipment record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recordNo": {
+          "type": "number",
+          "description": "Sequential numeric display ID (e.g. 1, 2, 3)."
+        },
+        "date": {
+          "type": "string",
+          "description": "Transaction date string (e.g. dd-MM-yyyy HH:mm:ss).",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "actionType": {
+          "type": "string",
+          "description": "Equipment action type (receive in or dispatch out).",
+          "enum": ["รับเข้าเครื่อง", "ส่งออกเครื่อง"],
+          "maxLength": 32
+        },
+        "repairNo": {
+          "type": "string",
+          "description": "Repair work order or reference number.",
+          "maxLength": 64
+        },
+        "location": {
+          "type": "string",
+          "description": "Hospital ward or department name.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "deviceName": {
+          "type": "string",
+          "description": "Medical device name.",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "equipmentId": {
+          "type": "string",
+          "description": "Hospital asset / equipment ID.",
+          "maxLength": 100
+        },
+        "brand": {
+          "type": "string",
+          "description": "Device brand/manufacturer.",
+          "maxLength": 100
+        },
+        "model": {
+          "type": "string",
+          "description": "Device model.",
+          "maxLength": 100
+        },
+        "symptom": {
+          "type": "string",
+          "description": "Reported symptom, fault description, or maintenance notes.",
+          "maxLength": 1000
+        },
+        "senderSign": {
+          "type": "string",
+          "description": "Compact sender digital signature data URL or empty string.",
+          "maxLength": 120000
+        },
+        "receiverSign": {
+          "type": "string",
+          "description": "Compact receiver digital signature data URL or empty string.",
+          "maxLength": 120000
+        },
+        "company": {
+          "type": "string",
+          "description": "Contractor company or internal engineering unit.",
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact phone number (PII isolated to owner or admin).",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the record was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "recordNo",
+        "date",
+        "actionType",
+        "repairNo",
+        "location",
+        "deviceName",
+        "equipmentId",
+        "brand",
+        "model",
+        "symptom",
+        "senderSign",
+        "receiverSign",
+        "company",
+        "phone",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Read-only marker document indicating an administrator UID.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether admin privileges are active."
+        }
+      },
+      "required": ["enabled"]
+    }
+  },
+  "firestore": {
+    "/medical_records/{recordId}": {
+      "schema": {
+        "$ref": "#/entities/MedicalRecord"
+      },
+      "description": "Stores medical equipment receive/dispatch records scoped to ownerId or verified admin."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminMarker"
+      },
+      "description": "Stores admin UID markers for role-based access control."
+    }
+  }
+}

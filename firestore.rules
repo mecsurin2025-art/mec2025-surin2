@@ -1,0 +1,165 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === Global Primitives ===
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'mecsurin2025@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isOwner(data) {
+      return isSignedIn() && data.ownerId == request.auth.uid;
+    }
+
+    // === Validation Blueprint: MedicalRecord ===
+    // Matches firebase-blueprint.json verbatim
+    function isValidMedicalRecord(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'recordNo',
+        'date',
+        'actionType',
+        'repairNo',
+        'location',
+        'deviceName',
+        'equipmentId',
+        'brand',
+        'model',
+        'symptom',
+        'senderSign',
+        'receiverSign',
+        'company',
+        'phone',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'recordNo',
+        'date',
+        'actionType',
+        'repairNo',
+        'location',
+        'deviceName',
+        'equipmentId',
+        'brand',
+        'model',
+        'symptom',
+        'senderSign',
+        'receiverSign',
+        'company',
+        'phone',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+      && (data.recordNo is int || data.recordNo is float) && data.recordNo >= 1 && data.recordNo <= 999999999
+      && data.date is string && data.date.size() >= 1 && data.date.size() <= 64
+      && data.actionType is string && data.actionType.size() <= 32 && data.actionType in ['รับเข้าเครื่อง', 'ส่งออกเครื่อง']
+      && data.repairNo is string && data.repairNo.size() <= 64
+      && data.location is string && data.location.size() >= 1 && data.location.size() <= 200
+      && data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 250
+      && data.equipmentId is string && data.equipmentId.size() <= 100
+      && data.brand is string && data.brand.size() <= 100
+      && data.model is string && data.model.size() <= 100
+      && data.symptom is string && data.symptom.size() <= 1000
+      && data.senderSign is string && data.senderSign.size() <= 120000
+      && data.receiverSign is string && data.receiverSign.size() <= 120000
+      && data.company is string && data.company.size() <= 200
+      && data.phone is string && data.phone.size() <= 64
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isEditRecordAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'date',
+        'actionType',
+        'repairNo',
+        'location',
+        'deviceName',
+        'equipmentId',
+        'brand',
+        'model',
+        'symptom',
+        'senderSign',
+        'receiverSign',
+        'company',
+        'phone',
+        'updatedAt'
+      ]);
+    }
+
+    function isStatusToggleAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'actionType',
+        'date',
+        'updatedAt'
+      ]);
+    }
+
+    // === Collection: /admins/{adminId} ===
+    // Client SDKs cannot grant or modify admin markers
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // === Collection: /medical_records/{recordId} ===
+    match /medical_records/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (isOwner(existing()) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isVerified()
+        && isValidId(recordId)
+        && isValidMedicalRecord(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isVerified()
+        && isValidId(recordId)
+        && isValidMedicalRecord(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().recordNo == existing().recordNo
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isOwner(existing()) || isAdmin())
+        && (isEditRecordAction() || isStatusToggleAction() || isAdmin());
+
+      allow delete: if isSignedIn()
+        && isVerified()
+        && isValidId(recordId)
+        && (isOwner(existing()) || isAdmin());
+    }
+  }
+}

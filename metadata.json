@@ -1,0 +1,8 @@
+{
+  "name": "Remix ระบบบันทึกรับ-ส่งเครื่องมือแพทย์",
+  "description": "ระบบบันทึกและติดตามการรับ-ส่งซ่อมเครื่องมือแพทย์ พร้อมแจ้งเตือนเครื่องค้างรับเกิน 30 วัน และบันทึกลายเซ็นดิจิทัล",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
